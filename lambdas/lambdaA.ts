@@ -3,10 +3,29 @@ import { SNSHandler } from "aws-lambda";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
 import { DBEventItem, Event  } from "../shared/types";
 import { createDDbDocClient } from "../shared/db";
+import { VenueType, EventType } from "../shared/types";
 
 const ddbDocClient = createDDbDocClient();
 
 export const handler: SNSHandler = async (event) => {
   console.log("Event ", JSON.stringify(event));
+  for (const record of event.Records) {
+    const message: Event = JSON.parse(record.Sns.Message);
+    const venueType = record.Sns.MessageAttributes.venue_type.Value.toString() as VenueType;
+    const eventType = record.Sns.MessageAttributes.event_type.Value.toString() as EventType;
 
+    const item: DBEventItem = {
+      ...message,
+      venueType,
+      eventType,
+      ticketsSold: 0,
+    };
+
+    await ddbDocClient.send(
+      new PutCommand({
+        TableName: process.env.TABLE_NAME,
+        Item: item,
+      })
+    );
+  }
 };
